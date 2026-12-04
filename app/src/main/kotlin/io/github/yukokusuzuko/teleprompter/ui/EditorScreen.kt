@@ -11,8 +11,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
@@ -27,10 +29,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -65,6 +69,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -188,6 +195,12 @@ fun EditorScreen(
         )
     }
 
+    val density = LocalDensity.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val isEditingWithIme = !showLibrarySheet &&
+        WindowInsets.ime.getBottom(density) > with(density) { 48.dp.roundToPx() }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -199,74 +212,24 @@ fun EditorScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 16.dp, vertical = if (isEditingWithIme) 8.dp else 14.dp)
         ) {
-            // MD3 Medium Header + Stats Pill
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "提词器",
-                        color = cs.onBackground,
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-                    Text(
-                        text = "纯中文离线 AI 实时跟读 · 直视大字版",
-                        color = cs.onSurfaceVariant,
-                        fontSize = 13.sp
-                    )
-                }
-                Surface(
-                    color = cs.secondaryContainer,
-                    shape = CircleShape
-                ) {
-                    Text(
-                        text = if (effectiveChars == 0) "0 字" else "$effectiveChars 字 · 约 ${"%.1f".format(estimatedMinutes)} 分钟",
-                        color = cs.primary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // MD3 Tonal Active Script Selector Bar (opens Multi-Script Library)
-            Surface(
-                onClick = { showLibrarySheet = true },
-                color = cs.surfaceContainerHigh,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.45f)),
-                modifier = Modifier.fillMaxWidth()
+            // Compact editing header when soft keyboard is open so the multiline editor retains ~10+ lines
+            AnimatedVisibility(
+                visible = isEditingWithIme,
+                enter = fadeIn(tween(150)) + expandVertically(tween(180)),
+                exit = fadeOut(tween(120)) + shrinkVertically(tween(150))
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                        .padding(bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = TeleprompterIcons.Library,
-                        contentDescription = null,
-                        tint = cs.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    if (activeDocumentPinned) {
-                        Icon(
-                            imageVector = TeleprompterIcons.Pin,
-                            contentDescription = "已置顶",
-                            tint = cs.primary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
                     Text(
                         text = activeDocumentTitle.ifBlank { "未命名稿件" },
-                        color = cs.onSurface,
+                        color = cs.onBackground,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -274,128 +237,243 @@ fun EditorScreen(
                         modifier = Modifier.weight(1f)
                     )
                     Surface(
-                        color = cs.surfaceContainer,
+                        color = cs.secondaryContainer,
                         shape = CircleShape
                     ) {
                         Text(
-                            text = "共 ${documents.size} 篇",
-                            color = cs.onSurfaceVariant,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            text = if (effectiveChars == 0) "0 字" else "$effectiveChars 字",
+                            color = cs.primary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
-                    Text(
-                        text = "稿件库 ▾",
-                        color = cs.primary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
                     Surface(
-                        onClick = onCreateDocument,
-                        color = cs.secondaryContainer,
-                        contentColor = cs.onSecondaryContainer,
-                        shape = CircleShape,
-                        modifier = Modifier.size(30.dp)
+                        onClick = {
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                        },
+                        color = cs.primary,
+                        contentColor = cs.onPrimary,
+                        shape = CircleShape
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = TeleprompterIcons.Add,
-                                contentDescription = "新建稿件",
-                                modifier = Modifier.size(17.dp)
+                        Text(
+                            text = "完成",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+
+            // Full header, script bar & quick action chips (auto-collapsed while keyboard is open)
+            AnimatedVisibility(
+                visible = !isEditingWithIme,
+                enter = fadeIn(tween(150)) + expandVertically(tween(180)),
+                exit = fadeOut(tween(120)) + shrinkVertically(tween(150))
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // MD3 Medium Header + Stats Pill
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "提词器",
+                                color = cs.onBackground,
+                                style = MaterialTheme.typography.headlineSmall
+                            )
+                            Text(
+                                text = "纯中文离线 AI 实时跟读 · 直视大字版",
+                                color = cs.onSurfaceVariant,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            color = cs.secondaryContainer,
+                            shape = CircleShape
+                        ) {
+                            Text(
+                                text = if (effectiveChars == 0) "0 字" else "$effectiveChars 字 · 约 ${"%.1f".format(estimatedMinutes)} 分钟",
+                                color = cs.primary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
                     }
-                }
-            }
 
-            Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-            // MD3 Tonal Action Chips Row
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilledTonalButton(
-                    onClick = {
-                        val cm = context.getSystemService(ClipboardManager::class.java)
-                        val clip = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
-                        if (clip.isNullOrBlank()) {
-                            onShowMessage("剪贴板里没有文字")
-                        } else {
-                            onPasteScript(clip)
-                            onShowMessage("已从剪贴板导入 ${clip.length} 字")
-                        }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = cs.secondaryContainer,
-                        contentColor = cs.onSecondaryContainer
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Text("粘贴剪贴板", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                }
-
-                FilledTonalButton(
-                    onClick = onOpenTxtPicker,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = cs.secondaryContainer,
-                        contentColor = cs.onSecondaryContainer
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Text("导入 TXT", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                }
-
-                OutlinedButton(
-                    onClick = {
-                        onLoadSample()
-                        onShowMessage("已加载示例口播台词")
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, cs.outlineVariant),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Text("示例台词", color = cs.onSurface, fontSize = 13.sp)
-                }
-
-                OutlinedButton(
-                    onClick = { confirmClear.value = true },
-                    enabled = script.isNotEmpty(),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, cs.outlineVariant),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = "清空",
-                        color = if (script.isNotEmpty()) PrompterDangerRed else PrompterDangerRed.copy(alpha = 0.38f),
-                        fontSize = 13.sp
-                    )
-                }
-
-                if (hasDraftBackup) {
-                    OutlinedButton(
-                        onClick = onRestoreDraft,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    // MD3 Tonal Active Script Selector Bar (opens Multi-Script Library)
+                    Surface(
+                        onClick = { showLibrarySheet = true },
+                        color = cs.surfaceContainerHigh,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("恢复备份", fontSize = 13.sp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = TeleprompterIcons.Library,
+                                contentDescription = null,
+                                tint = cs.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            if (activeDocumentPinned) {
+                                Icon(
+                                    imageVector = TeleprompterIcons.Pin,
+                                    contentDescription = "已置顶",
+                                    tint = cs.primary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                            Text(
+                                text = activeDocumentTitle.ifBlank { "未命名稿件" },
+                                color = cs.onSurface,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                color = cs.surfaceContainer,
+                                shape = CircleShape
+                            ) {
+                                Text(
+                                    text = "共 ${documents.size} 篇",
+                                    color = cs.onSurfaceVariant,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                            Text(
+                                text = "稿件库 ▾",
+                                color = cs.primary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Surface(
+                                onClick = onCreateDocument,
+                                color = cs.secondaryContainer,
+                                contentColor = cs.onSecondaryContainer,
+                                shape = CircleShape,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = TeleprompterIcons.Add,
+                                        contentDescription = "新建稿件",
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // MD3 Tonal Action Chips Row
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = {
+                                val cm = context.getSystemService(ClipboardManager::class.java)
+                                val clip = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
+                                if (clip.isNullOrBlank()) {
+                                    onShowMessage("剪贴板里没有文字")
+                                } else {
+                                    onPasteScript(clip)
+                                    onShowMessage("已从剪贴板导入 ${clip.length} 字")
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = cs.secondaryContainer,
+                                contentColor = cs.onSecondaryContainer
+                            ),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text("粘贴剪贴板", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        }
+
+                        FilledTonalButton(
+                            onClick = onOpenTxtPicker,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = cs.secondaryContainer,
+                                contentColor = cs.onSecondaryContainer
+                            ),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text("导入 TXT", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                onLoadSample()
+                                onShowMessage("已加载示例口播台词")
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, cs.outlineVariant),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text("示例台词", color = cs.onSurface, fontSize = 13.sp)
+                        }
+
+                        OutlinedButton(
+                            onClick = { confirmClear.value = true },
+                            enabled = script.isNotEmpty(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, cs.outlineVariant),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "清空",
+                                color = if (script.isNotEmpty()) PrompterDangerRed else PrompterDangerRed.copy(alpha = 0.38f),
+                                fontSize = 13.sp
+                            )
+                        }
+
+                        if (hasDraftBackup) {
+                            OutlinedButton(
+                                onClick = onRestoreDraft,
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Text("恢复备份", fontSize = 13.sp)
+                            }
+                        }
+                    }
+
+                    if (!statusMessage.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = statusMessage,
+                            color = cs.primary,
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
                 }
             }
-
-            if (!statusMessage.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = statusMessage,
-                    color = cs.primary,
-                    fontSize = 12.sp
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
 
             // MD3 SurfaceContainerHigh 20dp rounded editor card
             Surface(
@@ -417,7 +495,7 @@ fun EditorScreen(
                     cursorBrush = SolidColor(cs.primary),
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(18.dp),
+                        .padding(if (isEditingWithIme) 14.dp else 18.dp),
                     decorationBox = { innerTextField ->
                         if (script.isEmpty()) {
                             Text(
@@ -432,37 +510,45 @@ fun EditorScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // MD3 Expressive Full-Width Pill Primary CTA (56dp)
-            Button(
-                onClick = {
-                    if (script.isBlank()) {
-                        onShowMessage("请先输入或导入一段台词")
-                    } else {
-                        onStartPrompter()
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = cs.primary,
-                    contentColor = cs.onPrimary
-                )
+            // MD3 Expressive Full-Width Pill Primary CTA (hidden while soft keyboard is open)
+            AnimatedVisibility(
+                visible = !isEditingWithIme,
+                enter = fadeIn(tween(150)) + expandVertically(tween(180)),
+                exit = fadeOut(tween(120)) + shrinkVertically(tween(150))
             ) {
-                Icon(
-                    imageVector = TeleprompterIcons.Play,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "进入提词（AI 实时跟读）",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Button(
+                        onClick = {
+                            if (script.isBlank()) {
+                                onShowMessage("请先输入或导入一段台词")
+                            } else {
+                                onStartPrompter()
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = cs.primary,
+                            contentColor = cs.onPrimary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = TeleprompterIcons.Play,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "进入提词（AI 实时跟读）",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
 
