@@ -24,8 +24,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,10 +47,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -86,7 +82,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EditorScreen(
     script: String,
@@ -287,9 +282,9 @@ fun EditorScreen(
                                 style = MaterialTheme.typography.headlineSmall
                             )
                             Text(
-                                text = "纯中文离线 AI 实时跟读 · 直视大字版",
+                                text = "纯中文离线 AI 实时跟读",
                                 color = cs.onSurfaceVariant,
-                                fontSize = 13.sp,
+                                fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -304,6 +299,8 @@ fun EditorScreen(
                                 color = cs.primary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
@@ -357,6 +354,8 @@ fun EditorScreen(
                                     text = "共 ${documents.size} 篇",
                                     color = cs.onSurfaceVariant,
                                     fontSize = 11.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
@@ -364,7 +363,9 @@ fun EditorScreen(
                                 text = "稿件库 ▾",
                                 color = cs.primary,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                             Surface(
                                 onClick = onCreateDocument,
@@ -386,13 +387,16 @@ fun EditorScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // MD3 Tonal Action Chips Row
-                    FlowRow(
+                    // Single flush-aligned 4-button action row
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilledTonalButton(
+                        EditorActionChip(
+                            label = "粘贴剪贴板",
+                            tonal = true,
+                            contentColor = cs.onSecondaryContainer,
+                            modifier = Modifier.weight(1.25f),
                             onClick = {
                                 val cm = context.getSystemService(ClipboardManager::class.java)
                                 val clip = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
@@ -402,76 +406,74 @@ fun EditorScreen(
                                     onPasteScript(clip)
                                     onShowMessage("已从剪贴板导入 ${clip.length} 字")
                                 }
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = cs.secondaryContainer,
-                                contentColor = cs.onSecondaryContainer
-                            ),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Text("粘贴剪贴板", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        }
-
-                        FilledTonalButton(
-                            onClick = onOpenTxtPicker,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = cs.secondaryContainer,
-                                contentColor = cs.onSecondaryContainer
-                            ),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Text("导入 TXT", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        }
-
-                        OutlinedButton(
+                            }
+                        )
+                        EditorActionChip(
+                            label = "导入 TXT",
+                            tonal = true,
+                            contentColor = cs.onSecondaryContainer,
+                            modifier = Modifier.weight(1.1f),
+                            onClick = onOpenTxtPicker
+                        )
+                        EditorActionChip(
+                            label = "示例台词",
+                            tonal = false,
+                            contentColor = cs.onSurface,
+                            modifier = Modifier.weight(1.05f),
                             onClick = {
                                 onLoadSample()
                                 onShowMessage("已加载示例口播台词")
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, cs.outlineVariant),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Text("示例台词", color = cs.onSurface, fontSize = 13.sp)
-                        }
-
-                        OutlinedButton(
-                            onClick = { confirmClear.value = true },
+                            }
+                        )
+                        EditorActionChip(
+                            label = "清空",
+                            tonal = false,
+                            contentColor = if (script.isNotEmpty()) PrompterDangerRed else PrompterDangerRed.copy(alpha = 0.38f),
                             enabled = script.isNotEmpty(),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, cs.outlineVariant),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = "清空",
-                                color = if (script.isNotEmpty()) PrompterDangerRed else PrompterDangerRed.copy(alpha = 0.38f),
-                                fontSize = 13.sp
-                            )
-                        }
+                            modifier = Modifier.weight(0.75f),
+                            onClick = { confirmClear.value = true }
+                        )
+                    }
 
-                        if (hasDraftBackup) {
-                            OutlinedButton(
-                                onClick = onRestoreDraft,
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                            ) {
-                                Text("恢复备份", fontSize = 13.sp)
+                    if (!statusMessage.isNullOrBlank() || hasDraftBackup) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val hintText = statusMessage?.takeIf { it.isNotBlank() } ?: "已保留上一份台词备份"
+                            val hintColor = if (!statusMessage.isNullOrBlank()) cs.primary else cs.onSurfaceVariant
+                            Text(
+                                text = hintText,
+                                color = hintColor,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (hasDraftBackup) {
+                                Surface(
+                                    onClick = onRestoreDraft,
+                                    color = cs.surfaceContainerHigh,
+                                    shape = CircleShape,
+                                    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.65f))
+                                ) {
+                                    Text(
+                                        text = "恢复备份",
+                                        color = cs.primary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
                             }
                         }
                     }
 
-                    if (!statusMessage.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = statusMessage,
-                            color = cs.primary,
-                            fontSize = 12.sp
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
             }
 
@@ -896,6 +898,43 @@ fun EditorScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun EditorActionChip(
+    label: String,
+    tonal: Boolean,
+    contentColor: Color,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        color = if (tonal) cs.secondaryContainer else cs.surfaceContainer,
+        contentColor = contentColor,
+        shape = RoundedCornerShape(12.dp),
+        border = if (tonal) null else BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.65f)),
+        modifier = modifier.height(38.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                color = contentColor,
+                fontSize = 13.sp,
+                fontWeight = if (tonal) FontWeight.Medium else FontWeight.Normal,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }
